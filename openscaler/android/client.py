@@ -14,6 +14,8 @@ Examples (inside Termux):
     python client.py --relay ... watch
     python client.py --relay ... attach game.exe
     python client.py launch com.game/.MainActivity        # via Shizuku rish
+    python client.py stretch 2400x1080                    # true-stretch phone display
+    python client.py stretch-reset
 """
 
 from __future__ import annotations
@@ -144,8 +146,8 @@ def main() -> None:
     sub = ap.add_subparsers(dest="action", required=True)
     sub.add_parser("status")
     sub.add_parser("watch")
-    p = sub.add_parser("set"); p.add_argument("what", choices=["filter", "framegen", "mode", "fps", "capture_fps"]); p.add_argument("value")
-    sub.add_parser("toggle").add_argument("what", choices=["framegen", "stats"])
+    p = sub.add_parser("set"); p.add_argument("what", choices=["filter", "framegen", "shadercancel", "mode", "fps", "capture_fps"]); p.add_argument("value")
+    sub.add_parser("toggle").add_argument("what", choices=["framegen", "shadercancel", "stats"])
     sub.add_parser("attach").add_argument("target")
     sub.add_parser("profile").add_argument("name")
     sub.add_parser("windows")
@@ -153,6 +155,10 @@ def main() -> None:
     sub.add_parser("quit")
     # local (on-phone) commands
     sub.add_parser("launch").add_argument("component", help="e.g. com.game/.MainActivity")
+    sub.add_parser("stretch").add_argument("size", help="true stretch: force display WxH, e.g. 2400x1080")
+    sub.add_parser("stretch-reset")
+    sub.add_parser("density").add_argument("dpi", type=int, help="e.g. 420")
+    sub.add_parser("density-reset")
     sub.add_parser("brightness").add_argument("level", type=int, help="0-255")
     sub.add_parser("shell").add_argument("cmd", help="raw rish command")
 
@@ -161,6 +167,15 @@ def main() -> None:
     # -- on-phone commands (no PC connection needed) -------------------------
     if args.action == "launch":
         print(rish(f"am start -n {args.component}")); return
+    if args.action == "stretch":
+        w, h = args.size.lower().split("x")
+        print(rish(f"wm size {int(w)}x{int(h)}")); return
+    if args.action == "stretch-reset":
+        print(rish("wm size reset")); return
+    if args.action == "density":
+        print(rish(f"wm density {max(72, min(960, args.dpi))}")); return
+    if args.action == "density-reset":
+        print(rish("wm density reset")); return
     if args.action == "brightness":
         print(rish(f"settings put system screen_brightness {max(0, min(255, args.level))}")); return
     if args.action == "shell":
@@ -184,7 +199,9 @@ def main() -> None:
             value = int(args.value) if args.what in ("fps", "capture_fps") else args.value
             print(json.dumps((await c.send_cmd(f"set.{args.what}", {key: value}))["payload"], indent=2))
         elif args.action == "toggle":
-            cmd = "toggle.framegen" if args.what == "framegen" else "overlay.toggle_stats"
+            cmd = {"framegen": "toggle.framegen",
+                   "shadercancel": "toggle.shadercancel",
+                   "stats": "overlay.toggle_stats"}[args.what]
             print(json.dumps((await c.send_cmd(cmd))["payload"], indent=2))
         elif args.action == "attach":
             kw = {"exe": args.target} if "." in args.target else {"title": args.target}

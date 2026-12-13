@@ -51,6 +51,23 @@ bash rish_helper.sh immersive        # hide status/nav bars while gaming
 bash rish_helper.sh fps-boost        # kill background apps, force GPU render
 ```
 
+## True stretch (phone display)
+
+Force a display resolution with a different aspect than the panel — games that
+render to it get **stretched to fill the whole screen** (the classic "stretch
+res" trick), no root needed thanks to Shizuku's shell-level `wm` access:
+
+```bash
+python client.py stretch 2400x1080     # or: bash rish_helper.sh stretch 2400x1080
+python client.py stretch-reset         # back to native panel resolution
+python client.py density 420           # optional: adjust UI density alongside
+python client.py density-reset
+```
+
+Tip: pick a resolution with a *wider or narrower* aspect than your panel
+(e.g. 16:9 `2400x1080` on a 20:9 phone) — that mismatch is what produces the
+stretch. Reset afterwards if anything looks off; a reboot also clears it.
+
 ## MacroDroid instead of code
 
 See [MACRODROID.md](MACRODROID.md) — shake your phone to toggle frame

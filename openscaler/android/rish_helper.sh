@@ -25,6 +25,19 @@ case "$1" in
         "$RISH" -c "am start -n $2" ;;
     stop-game)
         "$RISH" -c "am force-stop $2" ;;
+    stretch)
+        # TRUE STRETCH for the phone's own games: force a custom display
+        # resolution whose aspect differs from the panel — the compositor
+        # scales it to fill the screen.  e.g. 16:9 into a 20:9 phone:
+        #   rish_helper.sh stretch 2400x1080
+        "$RISH" -c "wm size $2" ;;
+    stretch-reset)
+        "$RISH" -c "wm size reset" ;;
+    density)
+        # pair with stretch to keep UI scale sane:  rish_helper.sh density 420
+        "$RISH" -c "wm density $2" ;;
+    density-reset)
+        "$RISH" -c "wm density reset" ;;
     brightness)
         # rish_helper.sh brightness 128
         "$RISH" -c "settings put system screen_brightness $2" ;;
@@ -45,8 +58,11 @@ case "$1" in
     status)
         "$RISH" -c "dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | head -3" ;;
     *)
-        echo "usage: bash rish_helper.sh {start-game|stop-game|brightness|immersive|restore-ui|fps-boost|wifi-ip|status} [args]"
+        echo "usage: bash rish_helper.sh {start-game|stop-game|stretch|stretch-reset|density|density-reset|brightness|immersive|restore-ui|fps-boost|wifi-ip|status} [args]"
         echo "  start-game com.game/.MainActivity"
+        echo "  stretch 2400x1080        (true stretch: force display resolution)"
+        echo "  stretch-reset            (restore native panel resolution)"
+        echo "  density 420"
         echo "  brightness 128"
         exit 1 ;;
 esac
