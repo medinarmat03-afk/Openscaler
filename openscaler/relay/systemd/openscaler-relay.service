@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenScaler self-hosted relay (Track 3)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=openscaler
+WorkingDirectory=/opt/openscaler-relay
+Environment=OPENSCALER_HOST=0.0.0.0
+Environment=OPENSCALER_PORT=8765
+Environment=OPENSCALER_HTTP_PORT=8080
+EnvironmentFile=-/opt/openscaler-relay/token.env
+ExecStart=/opt/openscaler-relay/venv/bin/python /opt/openscaler-relay/server.py --token ${OPENSCALER_TOKEN}
+Restart=always
+RestartSec=3
+# hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

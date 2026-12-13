@@ -1,0 +1,6 @@
+{
+  "relay_url": "wss://YOUR-RELAY-HOST:8765",
+  "direct_url": "ws://192.168.1.10:8765",
+  "channel": "home",
+  "token": ""
+}

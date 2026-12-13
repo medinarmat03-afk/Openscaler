@@ -1,0 +1,5 @@
+numpy>=1.26
+Pillow>=10.0
+websockets>=12.0
+# optional: real optical-flow frame interpolation (interp2x engine)
+opencv-python>=4.9 ; python_version >= "3.9"

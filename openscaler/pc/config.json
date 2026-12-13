@@ -1,0 +1,30 @@
+{
+  "target": {
+    "exe": null,
+    "title": null,
+    "hwnd": null
+  },
+  "out": {
+    "width": null,
+    "height": null,
+    "mode": "aspect",
+    "filter": "lanczos",
+    "sharpen": 0.25,
+    "out_fps": 60
+  },
+  "capture_fps": 60,
+  "framegen": "off",
+  "overlay": {
+    "click_through": false,
+    "show_stats": true
+  },
+  "agent": {
+    "listen_host": "127.0.0.1",
+    "listen_port": 8765,
+    "relay_url": null,
+    "channel": "default",
+    "token": "",
+    "name": "pc"
+  },
+  "profiles_dir": "profiles"
+}

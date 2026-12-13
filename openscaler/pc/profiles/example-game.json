@@ -1,0 +1,11 @@
+{
+  "exe": "game.exe",
+  "title": null,
+  "filter": "lanczos",
+  "framegen": "interp2x",
+  "mode": "aspect",
+  "capture_fps": 60,
+  "out_fps": 120,
+  "sharpen": 0.3,
+  "click_through": false
+}
