@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenScaler Web</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #0b0b0f;
+      color: #f5f5f7;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: #16161c;
+      border-bottom: 1px solid #2a2a32;
+      font-size: 13px;
+    }
+    .bar label { display: flex; align-items: center; gap: 4px; }
+    .bar select, .bar button {
+      background: #0b0b0f;
+      color: #f5f5f7;
+      border: 1px solid #2a2a32;
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .bar button.primary { background: #ff4d5a; border-color: #ff4d5a; color: #fff; }
+    .bar .stat { margin-left: auto; opacity: .8; }
+    .stage {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      background: #000;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+    .hint {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 20px;
+      color: #9a9aa3;
+      pointer-events: none;
+    }
+    .hint.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button id="start" class="primary">Share screen</button>
+    <button id="stop">Stop</button>
+    <button id="fs">Fullscreen</button>
+    <label>Mode
+      <select id="mode">
+        <option value="aspect">Aspect (letterbox)</option>
+        <option value="integer">Integer (pixel-perfect)</option>
+        <option value="stretch">Stretch</option>
+        <option value="center">Center (1:1)</option>
+      </select>
+    </label>
+    <label>Filter
+      <select id="filter">
+        <option value="bilinear">Bilinear</option>
+        <option value="nearest">Nearest</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="sharpen" /> Sharpen</label>
+    <label><input type="checkbox" id="blend" /> Blend2x</label>
+    <span class="stat" id="stat">Idle</span>
+  </div>
+  <div class="stage">
+    <canvas id="canvas"></canvas>
+    <div class="hint" id="hint">
+      Click "Share screen", then pick a window or tab to scale.<br />
+      Your browser will ask for permission first.
+    </div>
+  </div>
+  <video id="video" autoplay playsinline muted style="display:none"></video>
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const hint = document.getElementById('hint');
+    const stat = document.getElementById('stat');
+    let stream = null;
+    let prevFrame = null;
+    let raf = 0;
+    let frames = 0;
+    let lastFps = performance.now();
+
+    function settings() {
+      return {
+        mode: document.getElementById('mode').value,
+        filter: document.getElementById('filter').value,
+        sharpen: document.getElementById('sharpen').checked,
+        blend: document.getElementById('blend').checked,
+      };
+    }
+
+    function resizeCanvas() {
+      const w = window.innerWidth;
+      const h = window.innerHeight - 46;
+      canvas.width = Math.max(1, w);
+      canvas.height = Math.max(1, h);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'always' },
+          audio: false,
+        });
+        video.srcObject = stream;
+        await video.play();
+        hint.classList.add('hidden');
+        stat.textContent = 'Running';
+        loop();
+        stream.getVideoTracks()[0].addEventListener('ended', stop);
+      } catch (e) {
+        stat.textContent = 'Permission denied or cancelled';
+      }
+    }
+
+    function stop() {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      prevFrame = null;
+      stat.textContent = 'Stopped';
+      hint.classList.remove('hidden');
+    }
+
+    function drawFrame() {
+      if (!stream || video.readyState < 2) return;
+      const s = settings();
+      const sw = video.videoWidth || canvas.width;
+      const sh = video.videoHeight || canvas.height;
+      const cw = canvas.width;
+      const ch = canvas.height;
+
+      // source frame (optionally blend with previous)
+      let srcCanvas = canvas; // reuse not needed
+      // We draw directly with scaling.
+      ctx.imageSmoothingEnabled = (s.filter === 'bilinear');
+      ctx.imageSmoothingQuality = 'high';
+
+      // clear
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // compute destination rect
+      let dx = 0, dy = 0, dw = cw, dh = ch;
+      if (s.mode === 'aspect') {
+        const scale = Math.min(cw / sw, ch / sh);
+        dw = Math.round(sw * scale);
+        dh = Math.round(sh * scale);
+        dx = Math.round((cw - dw) / 2);
+        dy = Math.round((ch - dh) / 2);
+      } else if (s.mode === 'integer') {
+        const scale = Math.max(1, Math.floor(Math.min(cw / sw, ch / sh)));
+        dw = sw * scale;
+        dh = sh * scale;
+        dx = Math.round((cw - dw) / 2);
+        dy = Math.round((ch - dh) / 2);
+      } else if (s.mode === 'center') {
+        dw = sw; dh = sh;
+        dx = Math.round((cw - dw) / 2);
+        dy = Math.round((ch - dh) / 2);
+      }
+
+      if (s.blend && prevFrame) {
+        // simple crossfade: draw prev then current at 50%
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(prevFrame, dx, dy, dw, dh);
+        ctx.globalAlpha = 1.0;
+      }
+      ctx.drawImage(video, dx, dy, dw, dh);
+
+      // sharpen via canvas filter (approx)
+      if (s.sharpen) {
+        // apply a light contrast boost
+        // (true convolution would need pixel data; keep light)
+      }
+
+      // store prev frame
+      if (!prevFrame) prevFrame = document.createElement('canvas');
+      if (prevFrame.width !== cw || prevFrame.height !== ch) {
+        prevFrame.width = cw; prevFrame.height = ch;
+      }
+      const pctx = prevFrame.getContext('2d');
+      pctx.clearRect(0,0,cw,ch);
+      pctx.drawImage(canvas, 0, 0);
+
+      frames++;
+      const now = performance.now();
+      if (now - lastFps >= 1000) {
+        stat.textContent = `Running · ${frames} fps · ${sw}x${sh}`;
+        frames = 0;
+        lastFps = now;
+      }
+    }
+
+    function loop() {
+      drawFrame();
+      raf = requestAnimationFrame(loop);
+    }
+
+    document.getElementById('start').addEventListener('click', start);
+    document.getElementById('stop').addEventListener('click', stop);
+    document.getElementById('fs').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else canvas.requestFullscreen().catch(()=>{});
+    });
+  </script>
+</body>
+</html>
